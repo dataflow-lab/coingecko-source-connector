@@ -2,6 +2,7 @@ package com.stitch80.connect.coingecko.api
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import com.stitch80.connect.coingecko.model.CoinDetailData
 import com.stitch80.connect.coingecko.model.CoinMarketData
 import com.stitch80.connect.coingecko.model.CoinSimplePrice
 import mu.KotlinLogging
@@ -83,6 +84,27 @@ class CoinGeckoApiClient(
                     lastUpdatedAt = (data["last_updated_at"] as? Number)?.toLong(),
                 )
             }
+        }
+    }
+
+    fun fetchCoinDetail(coinId: String): CoinDetailData {
+        val url = "${baseUrl}coins/$coinId".toHttpUrl().newBuilder()
+            .addQueryParameter("localization", "false")
+            .addQueryParameter("tickers", "false")
+            .addQueryParameter("market_data", "false")
+            .addQueryParameter("community_data", "false")
+            .addQueryParameter("developer_data", "false")
+            .addQueryParameter("sparkline", "false")
+            .build()
+
+        val request = Request.Builder()
+            .url(url)
+            .header(apiKeyHeader, apiKey)
+            .get()
+            .build()
+
+        return executeWithRetry(request) { body ->
+            objectMapper.readValue(body)
         }
     }
 

@@ -28,6 +28,8 @@ class CoinGeckoSourceConfig(props: Map<String, String>) : AbstractConfig(CONFIG_
 
     fun requestTimeoutMs(): Long = getLong(REQUEST_TIMEOUT_MS)
 
+    fun coinDetailPollIntervalMs(): Long = getLong(COIN_DETAIL_POLL_INTERVAL_MS)
+
     fun taskAssignedCoins(): List<String> =
         getString(TASK_ASSIGNED_COINS)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
             ?: coinIds()
@@ -44,7 +46,9 @@ class CoinGeckoSourceConfig(props: Map<String, String>) : AbstractConfig(CONFIG_
         const val REQUEST_TIMEOUT_MS = "coingecko.request.timeout.ms"
         const val TASK_ASSIGNED_COINS = "coingecko.task.assigned.coins"
 
-        val VALID_ENDPOINTS = setOf("markets", "simple_price")
+        const val COIN_DETAIL_POLL_INTERVAL_MS = "coingecko.coin.detail.poll.interval.ms"
+
+        val VALID_ENDPOINTS = setOf("markets", "simple_price", "coin_detail")
 
         val CONFIG_DEF: ConfigDef = ConfigDef()
             .define(
@@ -115,6 +119,14 @@ class CoinGeckoSourceConfig(props: Map<String, String>) : AbstractConfig(CONFIG_
                 ConfigDef.Range.atLeast(5_000L),
                 ConfigDef.Importance.LOW,
                 "HTTP request timeout in milliseconds"
+            )
+            .define(
+                COIN_DETAIL_POLL_INTERVAL_MS,
+                ConfigDef.Type.LONG,
+                3_600_000L,
+                ConfigDef.Range.atLeast(60_000L),
+                ConfigDef.Importance.LOW,
+                "Poll interval for coin_detail endpoint in milliseconds (default 1h, minimum 1min)"
             )
             .define(
                 TASK_ASSIGNED_COINS,

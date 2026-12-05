@@ -1,0 +1,45 @@
+{
+  "namespace": "com.stitch80.connect.coingecko.avro",
+  "type": "record",
+  "name": "CoinMetadataEvent",
+  "doc": "CoinGecko coin metadata: category, genesis date, and website",
+  "fields": [
+    {
+      "name": "coinId",
+      "type": "string",
+      "doc": "CoinGecko coin ID, e.g. bitcoin"
+    },
+    {
+      "name": "symbol",
+      "type": "string",
+      "doc": "Coin symbol, e.g. btc"
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "doc": "Coin name, e.g. Bitcoin"
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "doc": "Primary category: Layer1, DeFi, Stablecoin, MemeCoin, or Other"
+    },
+    {
+      "name": "genesisDate",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Coin genesis/launch date (ISO format), null if unknown"
+    },
+    {
+      "name": "website",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Primary homepage URL"
+    },
+    {
+      "name": "ingestionTime",
+      "type": "long",
+      "doc": "When our connector ingested this record (ms since epoch)"
+    }
+  ]
+}
