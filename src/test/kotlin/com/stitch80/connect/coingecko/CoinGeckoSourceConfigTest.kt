@@ -88,4 +88,28 @@ class CoinGeckoSourceConfigTest {
     fun `should require API key`() {
         assertThrows<ConfigException> { CoinGeckoSourceConfig(emptyMap()) }
     }
+
+    @Test
+    fun `should accept coin_detail as valid endpoint`() {
+        val props = baseProps().apply {
+            put(CoinGeckoSourceConfig.ENDPOINTS, "markets,coin_detail")
+        }
+        val config = CoinGeckoSourceConfig(props)
+
+        assertEquals(setOf("markets", "coin_detail"), config.enabledEndpoints())
+    }
+
+    @Test
+    fun `should have default coin detail poll interval of 1 hour`() {
+        val config = CoinGeckoSourceConfig(baseProps())
+        assertEquals(3_600_000L, config.coinDetailPollIntervalMs())
+    }
+
+    @Test
+    fun `should reject coin detail poll interval below minimum`() {
+        val props = baseProps().apply {
+            put(CoinGeckoSourceConfig.COIN_DETAIL_POLL_INTERVAL_MS, "30000")
+        }
+        assertThrows<ConfigException> { CoinGeckoSourceConfig(props) }
+    }
 }

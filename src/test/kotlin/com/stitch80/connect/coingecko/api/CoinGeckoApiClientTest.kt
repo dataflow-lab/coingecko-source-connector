@@ -112,6 +112,49 @@ class CoinGeckoApiClientTest {
         assertEquals(3, mockServer.requestCount)
     }
 
+    @Test
+    fun `fetchCoinDetail should parse response correctly`() {
+        mockServer.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(COIN_DETAIL_RESPONSE)
+        )
+
+        val result = client.fetchCoinDetail("bitcoin")
+
+        assertEquals("bitcoin", result.id)
+        assertEquals("btc", result.symbol)
+        assertEquals("Bitcoin", result.name)
+        assertEquals(listOf("Cryptocurrency", "Layer 1 (L1)"), result.categories)
+        assertEquals("2009-01-03", result.genesisDate)
+        assertNotNull(result.links)
+        assertEquals("https://www.bitcoin.org/", result.links!!.homepage[0])
+
+        val request = mockServer.takeRequest()
+        assertEquals("test-key", request.getHeader("x-cg-demo-api-key"))
+        assert(request.path!!.contains("coins/bitcoin"))
+        assert(request.path!!.contains("localization=false"))
+        assert(request.path!!.contains("market_data=false"))
+    }
+
+    @Test
+    fun `fetchCoinDetail should handle missing optional fields`() {
+        mockServer.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(COIN_DETAIL_MINIMAL_RESPONSE)
+        )
+
+        val result = client.fetchCoinDetail("dogecoin")
+
+        assertEquals("dogecoin", result.id)
+        assertEquals("doge", result.symbol)
+        assertEquals(emptyList<String>(), result.categories)
+        assertEquals(null, result.genesisDate)
+    }
+
     companion object {
         val MARKETS_RESPONSE = """
             [
@@ -140,6 +183,27 @@ class CoinGeckoApiClientTest {
                 "last_updated": "2024-03-10T12:00:00.000Z"
               }
             ]
+        """.trimIndent()
+
+        val COIN_DETAIL_RESPONSE = """
+            {
+              "id": "bitcoin",
+              "symbol": "btc",
+              "name": "Bitcoin",
+              "categories": ["Cryptocurrency", "Layer 1 (L1)"],
+              "genesis_date": "2009-01-03",
+              "links": {
+                "homepage": ["https://www.bitcoin.org/", "", ""]
+              }
+            }
+        """.trimIndent()
+
+        val COIN_DETAIL_MINIMAL_RESPONSE = """
+            {
+              "id": "dogecoin",
+              "symbol": "doge",
+              "name": "Dogecoin"
+            }
         """.trimIndent()
 
         val SIMPLE_PRICE_RESPONSE = """

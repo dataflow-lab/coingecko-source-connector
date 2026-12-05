@@ -2,6 +2,7 @@ package com.stitch80.connect.coingecko
 
 import com.stitch80.connect.coingecko.api.CoinGeckoApiClient
 import com.stitch80.connect.coingecko.api.RateLimiter
+import com.stitch80.connect.coingecko.converter.CoinDetailConverter
 import com.stitch80.connect.coingecko.converter.MarketDataConverter
 import com.stitch80.connect.coingecko.converter.SimplePriceConverter
 import mu.KotlinLogging
@@ -19,6 +20,7 @@ class CoinGeckoSourceTask : SourceTask() {
     private lateinit var rateLimiter: RateLimiter
     private var assignedCoinIds: List<String> = emptyList()
     private var enabledEndpoints: Set<String> = emptySet()
+    private var lastCoinDetailPollTime: Long = 0L
 
     override fun version(): String = CoinGeckoSourceConnector.VERSION
 
@@ -50,6 +52,13 @@ class CoinGeckoSourceTask : SourceTask() {
             }
             if ("simple_price" in enabledEndpoints) {
                 records.addAll(pollSimplePrice(ingestionTime))
+            }
+            if ("coin_detail" in enabledEndpoints) {
+                val now = System.currentTimeMillis()
+                if (now - lastCoinDetailPollTime >= config.coinDetailPollIntervalMs()) {
+                    records.addAll(pollCoinDetail(ingestionTime))
+                    lastCoinDetailPollTime = now
+                }
             }
         } catch (e: Exception) {
             logger.error(e) { "Error during poll cycle" }
@@ -133,6 +142,47 @@ class CoinGeckoSourceTask : SourceTask() {
                 SimplePriceConverter.toStruct(priceData, ingestionTime),
             )
         }
+    }
+
+    private fun pollCoinDetail(ingestionTime: Long): List<SourceRecord> {
+        val records = mutableListOf<SourceRecord>()
+
+        for (coinId in assignedCoinIds) {
+            rateLimiter.acquire()
+
+            val detail = apiClient.fetchCoinDetail(coinId)
+            val category = CoinDetailConverter.extractCategory(detail.categories)
+
+            val partition = sourcePartition(coinId, "coin_detail")
+            val storedOffset = context.offsetStorageReader().offset(partition)
+            val lastCategory = storedOffset?.get("category") as? String
+            val lastGenesisDate = storedOffset?.get("genesisDate") as? String
+
+            if (lastCategory == category && lastGenesisDate == (detail.genesisDate ?: "")) {
+                logger.debug { "Skipping $coinId coin_detail (unchanged)" }
+                continue
+            }
+
+            val offset = mapOf(
+                "category" to category,
+                "genesisDate" to (detail.genesisDate ?: ""),
+            )
+            val topic = "${config.topicPrefix()}.metadata"
+
+            records.add(
+                SourceRecord(
+                    partition,
+                    offset,
+                    topic,
+                    Schema.STRING_SCHEMA,
+                    coinId,
+                    CoinDetailConverter.SCHEMA,
+                    CoinDetailConverter.toStruct(detail, ingestionTime),
+                )
+            )
+        }
+
+        return records
     }
 
     private fun sourcePartition(coinId: String, endpoint: String): Map<String, String> = mapOf(
